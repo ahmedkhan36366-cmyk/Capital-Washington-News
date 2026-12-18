@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Capital News Washington — Newsroom CMS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f6f6;
+      --white: #ffffff;
+      --ink: #141414;
+      --muted: #5a5d60;
+      --border: #e2e5e8;
+      --red: #bb1919;
+      --red-dark: #991313;
+      --green: #0f766e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Inter", sans-serif; background: var(--bg); color: var(--ink); }
+    button { font-family: inherit; cursor: pointer; }
+
+    /* LOGIN */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--white);
+      border-top: 4px solid var(--red);
+      padding: 36px 32px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.08);
+    }
+    .login-card h1 { font-family: "Newsreader", serif; font-size: 26px; margin-bottom: 6px; }
+    .login-card p { font-size: 13.5px; color: var(--muted); margin-bottom: 22px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cfd3d7;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+    }
+    .btn {
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border: none;
+      background: var(--ink);
+      color: #fff;
+    }
+    .btn:hover { background: var(--red); }
+    .btn-red { background: var(--red); }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-green { background: var(--green); }
+    .btn-outline { background: #fff; color: var(--ink); border: 1px solid #cfd3d7; }
+    .btn-outline:hover { background: #f0f0f0; color: var(--ink); }
+
+    /* DASHBOARD */
+    .topbar {
+      background: var(--white);
+      border-bottom: 2px solid var(--ink);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .topbar-badge { background: var(--red); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; text-transform: uppercase; }
+    .topbar h2 { font-family: "Newsreader", serif; font-size: 21px; }
+    .topbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .wrap { max-width: 1220px; margin: 24px auto; padding: 0 20px 60px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    .stat-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--ink);
+      padding: 18px;
+    }
+    .stat-card span { font-size: 12px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .stat-card strong { display: block; font-size: 28px; margin-top: 6px; }
+
+    .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 22px; }
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .tab-btn.active { color: var(--ink); border-bottom-color: var(--red); }
+
+    .panel-grid { display: grid; grid-template-columns: 420px 1fr; gap: 24px; align-items: start; }
+    .card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      padding: 22px;
+    }
+    .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .list-row:last-child { border-bottom: none; }
+    .row-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .row-thumb { width: 72px; height: 48px; object-fit: cover; background: #eee; flex-shrink: 0; }
+    .row-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px; }
+    .row-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .row-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: var(--ink);
+      color: #fff;
+      padding: 12px 18px;
+      font-size: 13.5px;
+      display: none;
+      z-index: 999;
+    }
+    .toast.show { display: block; }
+
+    @media (max-width: 960px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .panel-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN VIEW -->
+  <div class="login-wrap" id="loginView">
+    <div class="login-card">
+      <h1>Newsroom CMS</h1>
+      <p>Sign in to manage Capital News Washington stories &amp; Capital TV broadcasts.</p>
+      <form id="loginForm">
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="loginEmail" value="admin@viewsnewsnow.com" required />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="loginPass" value="admin123" required />
+        </div>
+        <button type="submit" class="btn btn-red" style="width:100%;">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- DASHBOARD VIEW -->
+  <div id="dashView" style="display:none;">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="topbar-badge">Newsroom</span>
+        <h2>Capital News Washington CMS</h2>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-green" onclick="exportStatic()">Export data.json (GitHub Pages)</button>
+        <a href="index.html" class="btn btn-outline" target="_blank">View Live Portal &nearr;</a>
+        <button class="btn btn-outline" onclick="logout()">Sign Out</button>
+      </div>
+    </header>
+
+    <div class="wrap">
+      <div class="stats">
+        <div class="stat-card"><span>Total Stories</span><strong id="stArticles">0</strong></div>
+        <div class="stat-card"><span>Watch Videos</span><strong id="stVideos">0</strong></div>
+        <div class="stat-card"><span>TV Channels</span><strong id="stChannels">0</strong></div>
+        <div class="stat-card"><span>News Desks</span><strong id="stCats">0</strong></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('articles', this)">Articles &amp; E-Papers</button>
+        <button class="tab-btn" onclick="switchTab('videos', this)">Watch / Videos (YouTube &amp; MP4)</button>
+        <button class="tab-btn" onclick="switchTab('channels', this)">Channels &amp; Desks</button>
+      </div>
+
+      <!-- ARTICLES TAB -->
+      <div id="tab-articles" class="panel-grid">
+        <div class="card">
+          <h3 id="artFormTitle">Publish New Story</h3>
+          <form id="articleForm">
+            <input type="hidden" id="artId" />
+            <div class="field">
+              <label>Headline</label>
+              <input type="text" id="artTitle" required />
+            </div>
+            <div class="field">
+              <label>News Desk (Category)</label>
+              <select id="artCat"></select>
+            </div>
+            <div class="field">
+              <label>Short Summary (Excerpt)</label>
+              <textarea id="artExcerpt" rows="2"></textarea>
+            </div>
+            <div class="field">
+              <label>Full Story Body</label>
+              <textarea id="artBody" rows="5"></textarea>
+            </div>
+            <div class="field">
+              <label>Upload Photo / E-Paper Graphic (Direct Upload)</label>
+              <input type="file" id="artFile" accept="image/*" />
+            </div>
+            <div class="field">
+              <label>Or Image URL / Path</label>
+              <input type="text" id="artImg" placeholder="images/uploads/..." />
+            </div>
+            <div class="field" style="display:flex;gap:16px;">
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="artFeatured" style="width:auto;" /> Lead / Featured</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="artTrending" style="width:auto;" /> Most Read</label>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="submit" class="btn btn-red">Save Story</button>
+              <button type="button" class="btn btn-outline" onclick="resetArticleForm()">Reset</button>
+            </div>
+          </form>
+        </div>
+        <div class="card">
+          <h3>Published Stories (<span id="artCount">0</span>)</h3>
+          <div id="articlesList"></div>
+        </div>
+      </div>
+
+      <!-- VIDEOS TAB -->
+      <div id="tab-videos" class="panel-grid" style="display:none;">
+        <div class="card">
+          <h3>Add Video to BBC Watch Theater</h3>
+          <form id="videoForm">
+            <div class="field">
+              <label>Video Headline</label>
+              <input type="text" id="vidTitle" required />
+            </div>
+            <div class="field">
+              <label>Option A: Paste YouTube URL or Video ID</label>
+              <input type="text" id="vidUrl" placeholder="https://www.youtube.com/watch?v=..." />
+            </div>
+            <div class="field">
+              <label>Option B: Upload Direct MP4 Video Clip</label>
+              <input type="file" id="vidFile" accept="video/mp4,video/webm" />
+            </div>
+            <div class="field">
+              <label>Channel</label>
+              <select id="vidChannel"></select>
+            </div>
+            <div class="field">
+              <label>News Desk</label>
+              <select id="vidCat"></select>
+            </div>
+            <button type="submit" class="btn btn-red">Publish to Watch Theater</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3>Watch Theater Playlist (<span id="vidCount">0</span>)</h3>
+          <div id="videosList"></div>
+        </div>
+      </div>
+
+      <!-- CHANNELS & CATEGORIES TAB -->
+      <div id="tab-channels" class="panel-grid" style="display:none;">
+        <div class="card">
+          <h3>Add TV / YouTube Channel</h3>
+          <form id="channelForm" style="margin-bottom:24px;">
+            <div class="field"><label>Channel Name</label><input type="text" id="chName" required /></div>
+            <div class="field"><label>Channel URL</label><input type="text" id="chUrl" placeholder="https://www.youtube.com/@..." /></div>
+            <button type="submit" class="btn btn-red">Add Channel</button>
+          </form>
+          <h3>Add News Desk (Category)</h3>
+          <form id="catForm">
+            <div class="field"><label>Desk Name</label><input type="text" id="catName" required /></div>
+            <button type="submit" class="btn">Add Desk</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3>Active Channels &amp; News Desks</h3>
+          <div id="channelsList" style="margin-bottom:24px;"></div>
+          <div id="catsList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let token = localStorage.getItem("cnw_admin_token") || "";
+    let cachedArticles = [];
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    function esc(s) {
+      return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    async function api(url, opts = {}) {
+      const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+      if (token) headers.Authorization = "Bearer " + token;
+      const res = await fetch(url, { ...opts, headers });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api("/api/admin/login", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("loginEmail").value,
+            password: document.getElementById("loginPass").value
+          })
+        });
+        token = res.token;
+        localStorage.setItem("cnw_admin_token", token);
+        initDash();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    window.logout = () => {
+      localStorage.removeItem("cnw_admin_token");
+      token = "";
+      document.getElementById("dashView").style.display = "none";
+      document.getElementById("loginView").style.display = "flex";
+    };
+
+    window.switchTab = (name, btn) => {
+      ["articles", "videos", "channels"].forEach(t => {
+        document.getElementById("tab-" + t).style.display = t === name ? "grid" : "none";
+      });
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    };
+
+    async function initDash() {
+      try {
+        const stats = await api("/api/admin/stats");
+        document.getElementById("loginView").style.display = "none";
+        document.getElementById("dashView").style.display = "block";
+        document.getElementById("stArticles").textContent = stats.articles;
+        document.getElementById("stVideos").textContent = stats.videos;
+        document.getElementById("stChannels").textContent = stats.channels;
+        document.getElementById("stCats").textContent = stats.categories;
+        await Promise.all([loadArticles(), loadCategories(), loadChannels(), loadVideos()]);
+      } catch (err) {
+        logout();
+      }
+    }
+
+    async function loadCategories() {
+      const cats = await api("/api/categories");
+      const opts = cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+      document.getElementById("artCat").innerHTML = opts;
+      document.getElementById("vidCat").innerHTML = opts;
+      document.getElementById("catsList").innerHTML = cats.map(c => `
+        <div class="list-row">
+          <div><strong>${esc(c.name)}</strong> <span class="row-sub">(${c.article_count} stories)</span></div>
+          <button class="btn btn-outline btn-sm" onclick="delCat(${c.id})">Delete</button>
+        </div>
+      `).join("");
+    }
+
+    async function loadArticles() {
+      cachedArticles = await api("/api/admin/articles");
+      document.getElementById("artCount").textContent = cachedArticles.length;
+      document.getElementById("articlesList").innerHTML = cachedArticles.slice(0, 60).map(a => `
+        <div class="list-row">
+          <div class="row-main">
+            <img class="row-thumb" src="${esc(a.image_url || 'images/world.jpg')}" alt="" />
+            <div>
+              <div class="row-title">${esc(a.title)}</div>
+              <div class="row-sub">${esc(a.category || 'News')} ${a.is_featured ? '• Featured' : ''}</div>
+            </div>
+          </div>
+          <div class="row-btns">
+            <button class="btn btn-outline btn-sm" onclick="editArticle(${a.id})">Edit</button>
+            <button class="btn btn-outline btn-sm" onclick="delArticle(${a.id})">Delete</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function loadChannels() {
+      const chs = await api("/api/channels?all=1");
+      document.getElementById("vidChannel").innerHTML = chs.map(c => `<option value="${c.id}">${esc(c.channel_name)}</option>`).join("");
+      document.getElementById("channelsList").innerHTML = chs.map(c => `
+        <div class="list-row">
+          <div><strong>${esc(c.channel_name)}</strong><div class="row-sub">${esc(c.channel_url)}</div></div>
+          <button class="btn btn-outline btn-sm" onclick="delChannel(${c.id})">Delete</button>
+        </div>
+      `).join("");
+    }
+
+    async function loadVideos() {
+      const vids = await api("/api/videos?channel_id=all");
+      document.getElementById("vidCount").textContent = vids.length;
+      document.getElementById("videosList").innerHTML = vids.map(v => `
+        <div class="list-row">
+          <div class="row-main">
+            <img class="row-thumb" src="${esc(v.thumbnail_url || 'images/capital_news_logo.jpg')}" alt="" />
+            <div>
+              <div class="row-title">${esc(v.title)}</div>
+              <div class="row-sub">${esc(v.channel_name || 'Capital TV')} • ${v.video_type === 'mp4' ? 'Uploaded MP4' : 'YouTube'}</div>
+            </div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="delVideo(${v.id})">Delete</button>
+        </div>
+      `).join("");
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById("articleForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        let image_url = document.getElementById("artImg").value.trim();
+        const file = document.getElementById("artFile").files[0];
+        if (file) {
+          const b64 = await fileToBase64(file);
+          const up = await api("/api/admin/upload", { method: "POST", body: JSON.stringify({ image_data: b64, filename: file.name }) });
+          image_url = up.url;
+        }
+        const id = document.getElementById("artId").value;
+        const payload = {
+          title: document.getElementById("artTitle").value,
+          category_id: document.getElementById("artCat").value,
+          excerpt: document.getElementById("artExcerpt").value,
+          body: document.getElementById("artBody").value,
+          image_url: image_url || "images/world.jpg",
+          is_featured: document.getElementById("artFeatured").checked,
+          is_trending: document.getElementById("artTrending").checked
+        };
+        if (id) {
+          await api("/api/admin/articles/" + id, { method: "PUT", body: JSON.stringify(payload) });
+          showToast("Story updated!");
+        } else {
+          await api("/api/admin/articles", { method: "POST", body: JSON.stringify(payload) });
+          showToast("Story published!");
+        }
+        resetArticleForm();
+        initDash();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    window.editArticle = (id) => {
+      const a = cachedArticles.find(x => x.id === id);
+      if (!a) return;
+      document.getElementById("artFormTitle").textContent = "Edit Story #" + id;
+      document.getElementById("artId").value = a.id;
+      document.getElementById("artTitle").value = a.title || "";
+      document.getElementById("artCat").value = a.category_id || "";
+      document.getElementById("artExcerpt").value = a.excerpt || "";
+      document.getElementById("artBody").value = a.body || "";
+      document.getElementById("artImg").value = a.image_url || "";
+      document.getElementById("artFeatured").checked = !!a.is_featured;
+      document.getElementById("artTrending").checked = !!a.is_trending;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.resetArticleForm = () => {
+      document.getElementById("artFormTitle").textContent = "Publish New Story";
+      document.getElementById("artId").value = "";
+      document.getElementById("articleForm").reset();
+    };
+
+    window.delArticle = async (id) => {
+      if (!confirm("Delete this story?")) return;
+      await api("/api/admin/articles/" + id, { method: "DELETE" });
+      showToast("Story deleted");
+      initDash();
+    };
+
+    document.getElementById("videoForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        let youtube_url = document.getElementById("vidUrl").value.trim();
+        const file = document.getElementById("vidFile").files[0];
+        if (file) {
+          showToast("Uploading MP4 video...");
+          const b64 = await fileToBase64(file);
+          const up = await api("/api/admin/upload-video", { method: "POST", body: JSON.stringify({ video_data: b64, filename: file.name }) });
+          youtube_url = up.url;
+        }
+        await api("/api/admin/videos", {
+          method: "POST",
+          body: JSON.stringify({
+            title: document.getElementById("vidTitle").value,
+            youtube_url,
+            channel_id: document.getElementById("vidChannel").value,
+            category_id: document.getElementById("vidCat").value
+          })
+        });
+        e.target.reset();
+        showToast("Video added to Watch Theater!");
+        initDash();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    window.delVideo = async (id) => {
+      if (!confirm("Delete this video?")) return;
+      await api("/api/admin/videos/" + id, { method: "DELETE" });
+      showToast("Video deleted");
+      initDash();
+    };
+
+    document.getElementById("channelForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await api("/api/admin/channels", {
+        method: "POST",
+        body: JSON.stringify({ channel_name: document.getElementById("chName").value, channel_url: document.getElementById("chUrl").value })
+      });
+      e.target.reset();
+      showToast("Channel added");
+      initDash();
+    });
+
+    window.delChannel = async (id) => {
+      if (!confirm("Delete channel?")) return;
+      await api("/api/admin/channels/" + id, { method: "DELETE" });
+      initDash();
+    };
+
+    document.getElementById("catForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await api("/api/admin/categories", { method: "POST", body: JSON.stringify({ name: document.getElementById("catName").value }) });
+      e.target.reset();
+      showToast("Desk added");
+      initDash();
+    });
+
+    window.delCat = async (id) => {
+      if (!confirm("Delete desk?")) return;
+      await api("/api/admin/categories/" + id, { method: "DELETE" });
+      initDash();
+    };
+
+    window.exportStatic = async () => {
+      try {
+        const res = await api("/api/admin/export-static", { method: "POST" });
+        showToast(`data.json exported (${res.articles} stories, ${res.videos} videos)! Now run git push.`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+
+    if (token) initDash();
+  </script>
+</body>
+</html>
