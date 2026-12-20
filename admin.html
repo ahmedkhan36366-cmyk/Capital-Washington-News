@@ -190,7 +190,7 @@
 
       <div class="tabs">
         <button class="tab-btn active" onclick="switchTab('articles', this)">Articles &amp; E-Papers</button>
-        <button class="tab-btn" onclick="switchTab('videos', this)">Watch / Videos (YouTube &amp; MP4)</button>
+        <button class="tab-btn" onclick="switchTab('videos', this)">Watch / Videos (YouTube, Facebook &amp; MP4)</button>
         <button class="tab-btn" onclick="switchTab('channels', this)">Channels &amp; Desks</button>
       </div>
 
@@ -224,6 +224,14 @@
               <label>Or Image URL / Path</label>
               <input type="text" id="artImg" placeholder="images/uploads/..." />
             </div>
+            <div class="field">
+              <label>Attach Video to Article (Optional — YouTube or Facebook Video/Reel URL)</label>
+              <input type="text" id="artVideoUrl" placeholder="YouTube link OR https://www.facebook.com/watch/?v=..." />
+            </div>
+            <div class="field">
+              <label>Or Upload MP4 Video for this Article (Optional)</label>
+              <input type="file" id="artVideoFile" accept="video/mp4,video/webm" />
+            </div>
             <div class="field" style="display:flex;gap:16px;">
               <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="artFeatured" style="width:auto;" /> Lead / Featured</label>
               <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="artTrending" style="width:auto;" /> Most Read</label>
@@ -250,12 +258,16 @@
               <input type="text" id="vidTitle" required />
             </div>
             <div class="field">
-              <label>Option A: Paste YouTube URL or Video ID</label>
-              <input type="text" id="vidUrl" placeholder="https://www.youtube.com/watch?v=..." />
+              <label>Option A: Paste YouTube OR Facebook Video / Reel URL</label>
+              <input type="text" id="vidUrl" placeholder="YouTube link OR https://www.facebook.com/watch/?v=..." />
             </div>
             <div class="field">
               <label>Option B: Upload Direct MP4 Video Clip</label>
               <input type="file" id="vidFile" accept="video/mp4,video/webm" />
+            </div>
+            <div class="field">
+              <label>Custom Video Thumbnail (Optional — great for Facebook videos)</label>
+              <input type="file" id="vidThumbFile" accept="image/*" />
             </div>
             <div class="field">
               <label>Channel</label>
@@ -394,7 +406,7 @@
             <img class="row-thumb" src="${esc(a.image_url || 'images/world.jpg')}" alt="" />
             <div>
               <div class="row-title">${esc(a.title)}</div>
-              <div class="row-sub">${esc(a.category || 'News')} ${a.is_featured ? '• Featured' : ''}</div>
+              <div class="row-sub">${esc(a.category || 'News')} ${a.is_featured ? '• Featured' : ''} ${a.video_url ? '• 🎬 Video' : ''}</div>
             </div>
           </div>
           <div class="row-btns">
@@ -425,7 +437,7 @@
             <img class="row-thumb" src="${esc(v.thumbnail_url || 'images/capital_news_logo.jpg')}" alt="" />
             <div>
               <div class="row-title">${esc(v.title)}</div>
-              <div class="row-sub">${esc(v.channel_name || 'Capital TV')} • ${v.video_type === 'mp4' ? 'Uploaded MP4' : 'YouTube'}</div>
+              <div class="row-sub">${esc(v.channel_name || 'Capital TV')} • ${v.video_type === 'mp4' ? 'Uploaded MP4' : (v.video_type === 'facebook' ? 'Facebook Video' : 'YouTube')}</div>
             </div>
           </div>
           <button class="btn btn-outline btn-sm" onclick="delVideo(${v.id})">Delete</button>
@@ -452,6 +464,14 @@
           const up = await api("/api/admin/upload", { method: "POST", body: JSON.stringify({ image_data: b64, filename: file.name }) });
           image_url = up.url;
         }
+        let video_url = document.getElementById("artVideoUrl").value.trim();
+        const vfile = document.getElementById("artVideoFile").files[0];
+        if (vfile) {
+          showToast("Uploading article video...");
+          const vb64 = await fileToBase64(vfile);
+          const vup = await api("/api/admin/upload-video", { method: "POST", body: JSON.stringify({ video_data: vb64, filename: vfile.name }) });
+          video_url = vup.url;
+        }
         const id = document.getElementById("artId").value;
         const payload = {
           title: document.getElementById("artTitle").value,
@@ -459,6 +479,7 @@
           excerpt: document.getElementById("artExcerpt").value,
           body: document.getElementById("artBody").value,
           image_url: image_url || "images/world.jpg",
+          video_url,
           is_featured: document.getElementById("artFeatured").checked,
           is_trending: document.getElementById("artTrending").checked
         };
@@ -486,6 +507,7 @@
       document.getElementById("artExcerpt").value = a.excerpt || "";
       document.getElementById("artBody").value = a.body || "";
       document.getElementById("artImg").value = a.image_url || "";
+      document.getElementById("artVideoUrl").value = a.video_url || "";
       document.getElementById("artFeatured").checked = !!a.is_featured;
       document.getElementById("artTrending").checked = !!a.is_trending;
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -515,11 +537,19 @@
           const up = await api("/api/admin/upload-video", { method: "POST", body: JSON.stringify({ video_data: b64, filename: file.name }) });
           youtube_url = up.url;
         }
+        let thumbnail_url = "";
+        const thumbFile = document.getElementById("vidThumbFile").files[0];
+        if (thumbFile) {
+          const tb64 = await fileToBase64(thumbFile);
+          const tup = await api("/api/admin/upload", { method: "POST", body: JSON.stringify({ image_data: tb64, filename: thumbFile.name }) });
+          thumbnail_url = tup.url;
+        }
         await api("/api/admin/videos", {
           method: "POST",
           body: JSON.stringify({
             title: document.getElementById("vidTitle").value,
             youtube_url,
+            thumbnail_url,
             channel_id: document.getElementById("vidChannel").value,
             category_id: document.getElementById("vidCat").value
           })

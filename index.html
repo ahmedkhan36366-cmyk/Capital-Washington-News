@@ -384,8 +384,6 @@
     .meta-cat {
       font-weight: 600;
       color: var(--ink-soft);
-      padding-left: 8px;
-      border-left: 1px solid #cfd3d7;
     }
 
     /* ================= 4-COL EDITORIAL GRID ================= */
@@ -773,6 +771,41 @@
       font-size: 14px;
     }
 
+
+    .card-vid-badge {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      background: var(--bbc-red);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .reader-video-wrap {
+      margin-bottom: 20px;
+      background: #000000;
+    }
+    .reader-video-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000000;
+      overflow: hidden;
+    }
+    .reader-video-box iframe,
+    .reader-video-box video {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
     /* ================= FOOTER ================= */
     .site-footer {
       border-top: 2px solid var(--border-strong);
@@ -983,7 +1016,13 @@
       <span class="reader-cat" id="mCat"></span>
       <h1 class="reader-title" id="mTitle"></h1>
       <div class="reader-meta" id="mMeta"></div>
-      <div class="reader-media">
+      <div class="reader-video-wrap" id="mVideoWrap" style="display:none;">
+        <div class="reader-video-box" id="mVideoBox"></div>
+        <div id="mVideoLinkWrap" style="padding:8px 12px;background:#141414;display:none;">
+          <a id="mVideoExtLink" href="#" target="_blank" rel="noopener" style="font-size:12.5px;color:#93c5fd;text-decoration:underline;">Watch directly on Facebook &nearr;</a>
+        </div>
+      </div>
+      <div class="reader-media" id="mMediaWrap">
         <img id="mImg" src="" alt="" />
       </div>
       <a id="mFullLink" class="full-edition-link" href="#" target="_blank" rel="noopener">Open full-size image / E-Paper edition &nearr;</a>
@@ -1019,7 +1058,9 @@
       if (btn) btn.style.display = "none";
     }
 
-   
+    document.getElementById("liveDate").textContent = new Date().toLocaleDateString("en-US", {
+      weekday: "long", year: "numeric", month: "long", day: "numeric"
+    });
 
     function esc(s) {
       return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -1116,12 +1157,11 @@
         <article class="story-card" onclick="openArticle(${a.id})">
           <div class="media-frame ${epClass}">
             <img src="${esc(src)}" alt="" loading="lazy" />
+            ${a.video_embed_url ? '<span class="card-vid-badge">&#9654; Video</span>' : ''}
           </div>
           <h3 class="story-headline">${esc(a.title)}</h3>
           <p class="story-summary">${esc(a.excerpt)}</p>
           <div class="story-meta">
-          
-
             <span class="meta-cat">${esc(a.category || "News")}</span>
           </div>
         </article>
@@ -1171,11 +1211,11 @@
         <article class="story-card hero-center" onclick="openArticle(${lead.id})">
           <div class="media-frame ${isEpaper(leadSrc) ? 'is-epaper' : ''}">
             <img src="${esc(leadSrc)}" alt="" />
+            ${lead.video_embed_url ? '<span class="card-vid-badge">&#9654; Video</span>' : ''}
           </div>
           <h1 class="story-headline">${esc(lead.title)}</h1>
           <p class="story-summary">${esc(lead.excerpt)}</p>
           <div class="story-meta">
-        
             <span class="meta-cat">${esc(lead.category || "Top Story")}</span>
           </div>
         </article>
@@ -1185,8 +1225,7 @@
               <h3>${esc(a.title)}</h3>
               <p>${esc(a.excerpt)}</p>
               <div class="story-meta">
-               
-                <span class="meta-cat">${esc(a.category || "News")}</span>
+                    <span class="meta-cat">${esc(a.category || "News")}</span>
               </div>
             </article>
           `).join("")}
@@ -1268,6 +1307,9 @@
       if (autoplay) {
         if (video.video_type === "mp4") {
           mediaHtml = `<video src="${esc(imgPath(video.video_src || video.embed_url))}" controls autoplay playsinline></video>`;
+        } else if (video.video_type === "facebook") {
+          const sep = String(video.embed_url).includes("?") ? "&" : "?";
+          mediaHtml = `<iframe src="${esc(video.embed_url + sep + 'autoplay=true')}" title="${esc(video.title)}" style="border:none;overflow:hidden;background:#000;" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>`;
         } else {
           const sep = String(video.embed_url).includes("?") ? "&" : "?";
           mediaHtml = `<iframe src="${esc(video.embed_url + sep + 'autoplay=1')}" title="${esc(video.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
@@ -1285,8 +1327,9 @@
       stage.innerHTML = `
         <div class="player-box">${mediaHtml}</div>
         <div class="theater-info">
-          <div class="theater-cat">${esc(video.channel_name || 'Capital TV Washington')} &bull; ${esc(video.category || 'Watch')}</div>
+          <div class="theater-cat">${esc(video.channel_name || 'Capital TV Washington')} &bull; ${esc(video.category || 'Watch')}${video.video_type === 'facebook' ? ' &bull; Facebook Video' : ''}</div>
           <h3>${esc(video.title)}</h3>
+          ${video.video_type === 'facebook' && video.original_url ? `<a href="${esc(video.original_url)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:10px;font-size:12.5px;color:#93c5fd;text-decoration:underline;">Watch directly on Facebook &nearr;</a>` : ''}
         </div>
       `;
     }
@@ -1349,9 +1392,31 @@
       const src = imgPath(a.image_url, "images/world.jpg");
       document.getElementById("mCat").textContent = a.category || "News";
       document.getElementById("mTitle").textContent = a.title || "";
-      document.getElementById("mMeta").textContent = `Capital News Washington • ${formatTimeAgo(a.published_at)}`;
+      document.getElementById("mMeta").textContent = "Capital News Washington";
       document.getElementById("mImg").src = src;
       document.getElementById("mFullLink").href = src;
+
+      const vWrap = document.getElementById("mVideoWrap");
+      const vBox = document.getElementById("mVideoBox");
+      const vLinkWrap = document.getElementById("mVideoLinkWrap");
+      if (a.video_embed_url) {
+        vWrap.style.display = "block";
+        if (a.video_type === "mp4") {
+          vBox.innerHTML = `<video src="${esc(imgPath(a.video_embed_url))}" controls playsinline></video>`;
+          vLinkWrap.style.display = "none";
+        } else if (a.video_type === "facebook") {
+          vBox.innerHTML = `<iframe src="${esc(a.video_embed_url)}" style="border:none;overflow:hidden;background:#000;" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>`;
+          document.getElementById("mVideoExtLink").href = a.video_url || "#";
+          vLinkWrap.style.display = "block";
+        } else {
+          vBox.innerHTML = `<iframe src="${esc(a.video_embed_url)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+          vLinkWrap.style.display = "none";
+        }
+      } else {
+        vWrap.style.display = "none";
+        vBox.innerHTML = "";
+        vLinkWrap.style.display = "none";
+      }
       document.getElementById("mBody").innerHTML = String(a.body || a.excerpt || "")
         .split("\n").filter(Boolean).map(p => `<p>${esc(p)}</p>`).join("");
       document.getElementById("mComments").innerHTML = (a.comments && a.comments.length)
@@ -1363,6 +1428,7 @@
 
     window.closeModal = () => {
       document.getElementById("articleModal").classList.remove("open");
+      document.getElementById("mVideoBox").innerHTML = "";
       document.body.style.overflow = "";
     };
 

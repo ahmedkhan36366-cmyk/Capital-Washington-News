@@ -59,7 +59,27 @@ function queryAll(db, sql) {
     LEFT JOIN categories c ON a.category_id = c.id
     WHERE a.status = 'published'
     ORDER BY a.is_featured DESC, a.id DESC
-  `).map(a => ({ ...a, image_url: normalizeImg(a.image_url) }));
+  `).map(a => {
+    const rawVid = String(a.video_url || "").trim();
+    let video_type = "";
+    let video_embed_url = "";
+    if (rawVid) {
+      if (rawVid.startsWith("images/videos/") || rawVid.endsWith(".mp4") || rawVid.endsWith(".webm")) {
+        video_type = "mp4";
+        video_embed_url = normalizeImg(rawVid);
+      } else if (/(facebook\.com|fb\.watch)/i.test(rawVid)) {
+        video_type = "facebook";
+        video_embed_url = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(rawVid)}&show_text=false&t=0`;
+      } else {
+        const ytId = extractYouTubeId(rawVid);
+        if (ytId) {
+          video_type = "youtube";
+          video_embed_url = `https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1`;
+        }
+      }
+    }
+    return { ...a, image_url: normalizeImg(a.image_url), video_url: rawVid, video_type, video_embed_url };
+  });
 
   const channels = queryAll(db, `
     SELECT ch.*, c.name AS category, COUNT(v.id) AS video_count
@@ -79,19 +99,28 @@ function queryAll(db, sql) {
     WHERE (ch.is_active = 1 OR v.channel_id IS NULL)
     ORDER BY v.display_order ASC, v.id DESC
   `).map(v => {
-    const isMp4 = String(v.youtube_video_id || "").startsWith("images/videos/") ||
-                  String(v.youtube_video_id || "").endsWith(".mp4") ||
-                  String(v.youtube_video_id || "").endsWith(".webm");
+    const raw = String(v.youtube_video_id || "").trim();
+    const isMp4 = raw.startsWith("images/videos/") || raw.endsWith(".mp4") || raw.endsWith(".webm");
+    const isFb = /(facebook\.com|fb\.watch)/i.test(raw);
     if (isMp4) {
       return {
         ...v,
         video_type: "mp4",
-        video_src: normalizeImg(v.youtube_video_id),
+        video_src: normalizeImg(raw),
         thumbnail_url: v.thumbnail_url ? normalizeImg(v.thumbnail_url) : "images/capital_news_logo.jpg",
-        embed_url: normalizeImg(v.youtube_video_id)
+        embed_url: normalizeImg(raw)
       };
     }
-    const ytId = extractYouTubeId(v.youtube_video_id);
+    if (isFb) {
+      return {
+        ...v,
+        video_type: "facebook",
+        original_url: raw,
+        thumbnail_url: v.thumbnail_url ? normalizeImg(v.thumbnail_url) : "images/capital_news_logo.jpg",
+        embed_url: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(raw)}&show_text=false&t=0`
+      };
+    }
+    const ytId = extractYouTubeId(raw);
     return {
       ...v,
       youtube_video_id: ytId,

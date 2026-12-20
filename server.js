@@ -96,26 +96,70 @@ function saveBase64File(base64Data, originalName, targetDir, urlPrefix, allowedP
   return `${urlPrefix}/${filename}`;
 }
 
+function isFacebookUrl(input) {
+  if (!input) return false;
+  return /(facebook\.com|fb\.watch)/i.test(String(input).trim());
+}
+
 function formatVideoRow(v) {
-  const isLocalMp4 = String(v.youtube_video_id || "").startsWith("images/videos/") ||
-                     String(v.youtube_video_id || "").endsWith(".mp4") ||
-                     String(v.youtube_video_id || "").endsWith(".webm");
+  const raw = String(v.youtube_video_id || "").trim();
+  const isLocalMp4 = raw.startsWith("images/videos/") ||
+                     raw.endsWith(".mp4") ||
+                     raw.endsWith(".webm");
   if (isLocalMp4) {
     return {
       ...v,
       video_type: "mp4",
-      video_src: normalizeImg(v.youtube_video_id),
+      video_src: normalizeImg(raw),
       thumbnail_url: v.thumbnail_url ? normalizeImg(v.thumbnail_url) : "images/capital_news_logo.jpg",
-      embed_url: normalizeImg(v.youtube_video_id)
+      embed_url: normalizeImg(raw)
     };
   }
-  const ytId = extractYouTubeId(v.youtube_video_id) || v.youtube_video_id;
+  if (isFacebookUrl(raw)) {
+    return {
+      ...v,
+      video_type: "facebook",
+      original_url: raw,
+      thumbnail_url: v.thumbnail_url ? normalizeImg(v.thumbnail_url) : "images/capital_news_logo.jpg",
+      embed_url: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(raw)}&show_text=false&t=0`
+    };
+  }
+  const ytId = extractYouTubeId(raw) || raw;
   return {
     ...v,
     youtube_video_id: ytId,
     video_type: "youtube",
     thumbnail_url: v.thumbnail_url || `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`,
     embed_url: `https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1`
+  };
+}
+
+
+function formatArticleRow(a) {
+  const rawVid = String(a.video_url || "").trim();
+  let video_type = "";
+  let video_embed_url = "";
+  if (rawVid) {
+    if (rawVid.startsWith("images/videos/") || rawVid.endsWith(".mp4") || rawVid.endsWith(".webm")) {
+      video_type = "mp4";
+      video_embed_url = normalizeImg(rawVid);
+    } else if (isFacebookUrl(rawVid)) {
+      video_type = "facebook";
+      video_embed_url = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(rawVid)}&show_text=false&t=0`;
+    } else {
+      const ytId = extractYouTubeId(rawVid);
+      if (ytId) {
+        video_type = "youtube";
+        video_embed_url = `https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1`;
+      }
+    }
+  }
+  return {
+    ...a,
+    image_url: normalizeImg(a.image_url),
+    video_url: rawVid,
+    video_type,
+    video_embed_url
   };
 }
 
@@ -133,7 +177,7 @@ function buildStaticExportPayload() {
     LEFT JOIN categories c ON a.category_id = c.id
     WHERE a.status = 'published'
     ORDER BY a.is_featured DESC, a.id DESC
-  `).map(a => ({ ...a, image_url: normalizeImg(a.image_url) }));
+  `).map(formatArticleRow);
 
   const channels = queryAll(`
     SELECT ch.*, c.name AS category, COUNT(v.id) AS video_count
@@ -244,6 +288,11 @@ async function initDb() {
     );
   `);
 
+  try {
+    db.run("ALTER TABLE articles ADD COLUMN video_url TEXT DEFAULT ''");
+    saveDb();
+  } catch (e) {}
+
   const existingAdmin = queryOne("SELECT * FROM admins LIMIT 1");
   if (!existingAdmin) {
     const hash = bcrypt.hashSync("admin123", 10);
@@ -300,7 +349,7 @@ app.get("/api/articles", (req, res) => {
     params.push(like, like, like);
   }
   sql += " ORDER BY a.is_featured DESC, a.id DESC";
-  res.json(queryAll(sql, params).map(a => ({ ...a, image_url: normalizeImg(a.image_url) })));
+  res.json(queryAll(sql, params).map(formatArticleRow));
 });
 
 app.get("/api/articles/:id", (req, res) => {
@@ -311,7 +360,7 @@ app.get("/api/articles/:id", (req, res) => {
   `, [id]);
   if (!article) return res.status(404).json({ error: "Article not found" });
   const comments = queryAll("SELECT * FROM comments WHERE article_id = ? ORDER BY id DESC", [id]);
-  res.json({ ...article, image_url: normalizeImg(article.image_url), comments });
+  res.json({ ...formatArticleRow(article), comments });
 });
 
 app.post("/api/articles/:id/comments", (req, res) => {
@@ -405,21 +454,22 @@ app.get("/api/admin/articles", requireAdmin, (req, res) => {
     FROM articles a
     LEFT JOIN categories c ON a.category_id = c.id
     ORDER BY a.id DESC
-  `).map(a => ({ ...a, image_url: normalizeImg(a.image_url) })));
+  `).map(formatArticleRow));
 });
 
 app.post("/api/admin/articles", requireAdmin, (req, res) => {
-  const { title, excerpt, body, image_url, category_id, is_featured, is_trending, status } = req.body || {};
+  const { title, excerpt, body, image_url, video_url, category_id, is_featured, is_trending, status } = req.body || {};
   if (!title) return res.status(400).json({ error: "Title is required" });
   const id = runSql(
-    `INSERT INTO articles (title, slug, excerpt, body, image_url, category_id, author_name, is_featured, is_trending, status, published_at)
-     VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, CURRENT_TIMESTAMP)`,
+    `INSERT INTO articles (title, slug, excerpt, body, image_url, video_url, category_id, author_name, is_featured, is_trending, status, published_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, CURRENT_TIMESTAMP)`,
     [
       title.trim(),
       makeSlug(title),
       excerpt || "",
       body || "",
       normalizeImg(image_url || "images/world.jpg"),
+      String(video_url || "").trim(),
       category_id ? Number(category_id) : null,
       is_featured ? 1 : 0,
       is_trending ? 1 : 0,
@@ -431,15 +481,16 @@ app.post("/api/admin/articles", requireAdmin, (req, res) => {
 
 app.put("/api/admin/articles/:id", requireAdmin, (req, res) => {
   const id = Number(req.params.id);
-  const { title, excerpt, body, image_url, category_id, is_featured, is_trending, status } = req.body || {};
+  const { title, excerpt, body, image_url, video_url, category_id, is_featured, is_trending, status } = req.body || {};
   runSql(
-    `UPDATE articles SET title=?, slug=?, excerpt=?, body=?, image_url=?, category_id=?, is_featured=?, is_trending=?, status=? WHERE id=?`,
+    `UPDATE articles SET title=?, slug=?, excerpt=?, body=?, image_url=?, video_url=?, category_id=?, is_featured=?, is_trending=?, status=? WHERE id=?`,
     [
       title,
       makeSlug(title),
       excerpt || "",
       body || "",
       normalizeImg(image_url || "images/world.jpg"),
+      String(video_url || "").trim(),
       category_id ? Number(category_id) : null,
       is_featured ? 1 : 0,
       is_trending ? 1 : 0,
@@ -472,15 +523,16 @@ app.delete("/api/admin/channels/:id", requireAdmin, (req, res) => {
 
 app.post("/api/admin/videos", requireAdmin, (req, res) => {
   const { title, youtube_url, youtube_video_id, channel_id, category_id, thumbnail_url, is_featured } = req.body || {};
-  const rawRef = youtube_video_id || youtube_url || "";
-  const isMp4 = String(rawRef).startsWith("images/videos/") || String(rawRef).endsWith(".mp4") || String(rawRef).endsWith(".webm");
-  const finalRef = isMp4 ? normalizeImg(rawRef) : extractYouTubeId(rawRef);
+  const rawRef = String(youtube_video_id || youtube_url || "").trim();
+  const isMp4 = rawRef.startsWith("images/videos/") || rawRef.endsWith(".mp4") || rawRef.endsWith(".webm");
+  const isFb = isFacebookUrl(rawRef);
+  const finalRef = isMp4 ? normalizeImg(rawRef) : (isFb ? rawRef : extractYouTubeId(rawRef));
   if (!title || !finalRef) {
-    return res.status(400).json({ error: "Valid video title and YouTube URL or MP4 clip required" });
+    return res.status(400).json({ error: "Valid video title and YouTube, Facebook, or MP4 link required" });
   }
   const thumb = thumbnail_url
     ? normalizeImg(thumbnail_url)
-    : (isMp4 ? "images/capital_news_logo.jpg" : `https://img.youtube.com/vi/${finalRef}/hqdefault.jpg`);
+    : ((isMp4 || isFb) ? "images/capital_news_logo.jpg" : `https://img.youtube.com/vi/${finalRef}/hqdefault.jpg`);
   const id = runSql(
     `INSERT INTO youtube_videos (title, youtube_video_id, channel_id, category_id, thumbnail_url, is_featured, display_order)
      VALUES (?, ?, ?, ?, ?, ?, 0)`,
